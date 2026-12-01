@@ -470,8 +470,12 @@ const BRACKET_ALIASES = {"long island university":"long island","liu":"long isla
   "st johns (ny)":"st johns","american university":"american","bethune cookman":"bethune-cookman","b-cu":"bethune-cookman",
   "c arkansas":"central arkansas","n dakota st":"north dakota state","north dakota st":"north dakota state","mississippi":"ole miss",
   "uc san diego tritons":"uc san diego","ucsd":"uc san diego","north carolina state":"nc state","southern methodist":"smu",
-  "western ky":"western kentucky","santa barbara":"uc santa barbara","st thomas (mn)":"st thomas","st thomas-minnesota":"st thomas"};
-const normName = s => { let n=(s||"").toLowerCase().replace(/[.'’]/g,"").replace(/&/g,"and").replace(/\s+/g," ").trim(); return BRACKET_ALIASES[n]||n; };
+  "western ky":"western kentucky","santa barbara":"uc santa barbara","st thomas (mn)":"st thomas","st thomas-minnesota":"st thomas",
+  "pitt":"pittsburgh","penn":"pennsylvania"};
+// Filled in from ESPN's standings once they load: each team's short name (e.g. "Pitt") points to its school
+// name ("Pittsburgh"), so a bracket written with short names still lines up with the standings
+const SHORT_ALIASES = {};
+const normName = s => { let n=(s||"").toLowerCase().replace(/[.'’]/g,"").replace(/&/g,"and").replace(/\s+/g," ").trim(); return BRACKET_ALIASES[n]||SHORT_ALIASES[n]||n; };
 const BRACKET_SET = new Set(BRACKET_FIELD.map(normName));
 
 /* =========================================================================
@@ -843,13 +847,23 @@ let stConf = CONF_LIST[0];           // conference shown on the standings page
 let stData = null, stUpdated = null, stLoading = false, stFailed = false, apRanks = {}, apPoll = null, bpiData = null, bpiLoading = false, bpiFailed = false;
 
 const statOf = (e, type) => { const s=(e.stats||[]).find(x=>x.type===type); return s ? s.displayValue : ""; };
+function learnShortNames(data){
+  const rows = Object.values(data).flat();
+  const raw = s => (s||"").toLowerCase().replace(/[.'’]/g,"").replace(/&/g,"and").replace(/\s+/g," ").trim();
+  const schools = new Set(rows.map(r=>raw(r.school)));
+  for(const r of rows){
+    const k = raw(r.short), v = raw(r.school);
+    // skip when the short name is some other team's school name (keeps e.g. Miami and Miami (OH) apart)
+    if(k && v && k!==v && !schools.has(k) && !BRACKET_ALIASES[k]) SHORT_ALIASES[k] = BRACKET_ALIASES[v] || v;
+  }
+}
 function parseStandings(j){
   const out = {};
   for(const c of j.children||[]){
     const name = CONF_BY_ID[c.id]; if(!name) continue;
     const rows = (c.standings && c.standings.entries || []).map((e,i)=>{
       const t=e.team||{};
-      return {id:t.id, abbr:t.abbreviation||"", school:t.location||t.displayName||"", conf:name,
+      return {id:t.id, abbr:t.abbreviation||"", school:t.location||t.displayName||"", short:t.shortDisplayName||"", conf:name,
         logo:(t.logos&&t.logos[0]&&t.logos[0].href)||espnLogo(t.id), c1:t.color?"#"+t.color:"#5b6470", c2:t.alternateColor?"#"+t.alternateColor:"#ffffff",
         ovr:statOf(e,"total")||"0-0", cr:statOf(e,"vsconf")||"0-0", gb:statOf(e,"vsconf_gamesbehind"), strk:statOf(e,"streak"),
         seed:+statOf(e,"playoffseed")||0, i};
@@ -882,6 +896,7 @@ async function loadStandings(){
       fetch(RANKINGS_FEED, {cache:"no-store"}).then(r=>r.ok?r.json():{}).catch(()=>({}))
     ]);
     stData = parseStandings(sj);
+    learnShortNames(stData);
     apRanks = {};
     const ap = (rj.rankings||[]).find(r=>/^AP/i.test(r.name||"")) || (rj.rankings||[])[0];
     for(const r of (ap && ap.ranks)||[]) if(r.team && r.current<=25) apRanks[r.team.id] = r.current;
@@ -1027,15 +1042,18 @@ function wireBracketSearch(el, idx, look){
   const q = el.querySelector("#bk-q"), sugg = el.querySelector("#bk-sugg"), result = el.querySelector("#bk-result");
   // Everyone searchable: all D-I teams from the standings data, plus any bracket name
   const pool = new Map();
-  for(const rows of Object.values(stData||{})) for(const r of rows) pool.set(normName(r.school), {name:r.school, abbr:r.abbr, conf:r.conf});
+  for(const rows of Object.values(stData||{})) for(const r of rows) pool.set(normName(r.school), {name:r.school, abbr:r.abbr, short:r.short, conf:r.conf});
   for(const k of Object.keys(idx)) if(!pool.has(k)) pool.set(k, {name:idx[k].name, abbr:"", conf:""});
   const matches = text => {
-    const t = normName(text); if(!t) return [];
+    // match what was typed ("penn" finds Penn State too) and the team it stands for ("penn" = Pennsylvania)
+    const typed = (text||"").toLowerCase().replace(/[.'’]/g,"").replace(/&/g,"and").replace(/\s+/g," ").trim();
+    const t = normName(text); if(!typed) return [];
     const scored = [];
+    const score = (k, ab, q) => k===q||ab===q ? 0 : k.startsWith(q) ? 1 : ab.startsWith(q) ? 2 : k.split(/[\s()-]+/).some(w=>w.startsWith(q)) ? 3 : k.includes(q) ? 4 : -1;
     for(const [k,v] of pool){
-      const ab = (v.abbr||"").toLowerCase();
-      const sc = k===t||ab===t ? 0 : k.startsWith(t) ? 1 : ab.startsWith(t) ? 2 : k.split(/[\s()-]+/).some(w=>w.startsWith(t)) ? 3 : k.includes(t) ? 4 : -1;
-      if(sc>=0) scored.push([sc,k,v]);
+      const ab = (v.abbr||"").toLowerCase(), sh = normName(v.short||"");
+      const all = [score(k,ab,typed), score(k,ab,t), sh===t||sh===typed ? 0 : -1].filter(x=>x>=0);
+      if(all.length) scored.push([Math.min(...all),k,v]);
     }
     return scored.sort((a,b)=>a[0]-b[0]||a[2].name.localeCompare(b[2].name)).slice(0,8);
   };
