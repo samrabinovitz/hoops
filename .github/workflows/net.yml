@@ -1,0 +1,50 @@
+# Saves the NCAA's NET rankings into the app every morning (docs/data/net.json).
+# Runs on GitHub's servers, so it doesn't need anyone's computer to be on.
+name: Update NET rankings
+
+on:
+  schedule:
+    - cron: "23 13 * * *"   # every day around 8–9 AM Eastern, after the NCAA's overnight update
+    - cron: "23 19 * * *"   # and again in the afternoon, in case the morning update was late
+  workflow_dispatch: {}
+  push:
+    branches: [main]
+    paths: ["scripts/update_net.py", ".github/workflows/net.yml"]
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: net-update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch NET and match schools to ESPN teams
+        run: python3 scripts/update_net.py
+
+      - name: Save it to the app
+        run: |
+          if git diff --quiet -- docs/data/net.json && ! git ls-files --others --exclude-standard docs/data | grep -q .; then
+            echo "No change in NET"; exit 0
+          fi
+          git config user.name "hoops-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/data/net.json
+          git commit -m "Update NET rankings"
+          git pull --rebase -q origin main
+          git push
+          echo "CHANGED=1" >> "$GITHUB_ENV"
+
+      # Pushes made by this job don't start a site rebuild on their own, so ask for one
+      - name: Republish the site
+        if: env.CHANGED == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST "repos/${{ github.repository }}/pages/builds" || echo "Rebuild request failed; the site will update on the next push"

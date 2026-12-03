@@ -132,6 +132,9 @@ main{padding-block:16px calc(96px + env(safe-area-inset-bottom,0px))}
 .st-note{margin:10px 2px 0;font-size:13px;color:var(--muted);line-height:1.45}
 .st-note b{color:var(--fg);font-weight:700}
 .st-row.poll{grid-template-columns:24px minmax(0,1fr) 46px 66px 42px}
+.st-row.net{grid-template-columns:28px minmax(0,1fr) 54px 38px 38px 32px;gap:5px}
+.st-row.net .pconf{font-size:12px}
+.st-row.net .st-team{gap:6px}
 .st-row.bpi{grid-template-columns:28px minmax(0,1fr) 54px 34px 44px 32px;gap:5px}
 .st-row.bpi .pconf{font-size:12px}
 /* Tappable rows */
@@ -854,13 +857,15 @@ document.getElementById("board").addEventListener("keydown", e=>{
    ========================================================================= */
 const STANDINGS_FEED = (RELAY || "https://site.api.espn.com") + "/apis/v2/sports/basketball/mens-college-basketball/standings";
 const RANKINGS_FEED = (RELAY || "https://site.api.espn.com") + "/apis/site/v2/sports/basketball/mens-college-basketball/rankings";
-const TOP25 = "Top 25", BPI = "BPI", BRACKETOLOGY = "Bracketology";
+const TOP25 = "Top 25", BPI = "BPI", NET = "NET", BRACKETOLOGY = "Bracketology";
+// NET is saved into the app every morning by a GitHub job (scripts/update_net.py), since the NCAA site can't be read directly
+const NET_FEED = "data/net.json";
 const BPI_FEED = "https://site.web.api.espn.com/apis/fitt/v3/sports/basketball/mens-college-basketball/powerindex?limit=400&region=us&lang=en";
-const CONF_ORDER = [TOP25, BPI, BRACKETOLOGY, null, ...abc(P5), null, ...abc(NEXT5), null, ...abc(REST)];   // AP poll first, then the filter's conference order
+const CONF_ORDER = [TOP25, BPI, NET, BRACKETOLOGY, null, ...abc(P5), null, ...abc(NEXT5), null, ...abc(REST)];   // AP poll first, then the filter's conference order
 const CONF_LIST = CONF_ORDER.filter(Boolean);
 let view = "scores";                 // "scores" or "standings"
 let stConf = CONF_LIST[0];           // conference shown on the standings page
-let stData = null, stUpdated = null, stLoading = false, stFailed = false, apRanks = {}, apPoll = null, bpiData = null, bpiLoading = false, bpiFailed = false;
+let stData = null, stUpdated = null, stLoading = false, stFailed = false, apRanks = {}, apPoll = null, bpiData = null, bpiLoading = false, bpiFailed = false, netData = null, netLoading = false, netFailed = false;
 
 const statOf = (e, type) => { const s=(e.stats||[]).find(x=>x.type===type); return s ? s.displayValue : ""; };
 function learnShortNames(data){
@@ -984,6 +989,40 @@ async function loadBPI(){
     if(!bpiData) bpiFailed = true;
   }
   bpiLoading = false; if(stConf===BPI) renderStandings();
+}
+async function loadNET(){
+  if(netLoading) return; netLoading = true;
+  try{
+    const r = await fetch(NET_FEED, {cache:"no-store"}); if(!r.ok) throw new Error(r.status);
+    const j = await r.json();
+    netData = {teams: j.teams||[], through: j.through||"", updated: j.updated ? new Date(j.updated) : null}; netFailed = false;
+  }catch(e){ if(!netData) netFailed = true; }
+  netLoading = false;
+  if(stConf===NET) renderStandings();
+  if(openTeamId) renderTeam();
+}
+const netFor = id => netData && netData.teams.find(t=>String(t.id)===String(id));
+function renderNET(el, notice){
+  if(!netData){
+    el.innerHTML = notice + `<div class="st-title"><h2>NET</h2><span>NCAA</span></div>` + (netFailed
+      ? `<p class="empty">The NET rankings aren't available right now. They're saved into the app each morning.</p>`
+      : `<div class="skeleton" style="height:420px"></div>`);
+    if(!netFailed) loadNET();
+    return;
+  }
+  const byId = {}; for(const rows of Object.values(stData||{})) for(const x of rows) byId[x.id] = x;
+  const chg = (r) => r.prev==null ? `<span class="chg">–</span>` : r.prev>r.rank ? `<span class="chg up">▲${r.prev-r.rank}</span>` : r.prev<r.rank ? `<span class="chg down">▼${r.rank-r.prev}</span>` : `<span class="chg">–</span>`;
+  const body = netData.teams.map(r=>{
+    const st = byId[r.id] || {}, t = {abbr:r.abbr||st.abbr||r.school.slice(0,4).toUpperCase(), logo:r.id?espnLogo(r.id):"", c1:st.c1||"#5b6470", c2:st.c2||"#ffffff"};
+    const tap = r.id ? ` tap" data-tid="${esc(r.id)}" role="button" tabindex="0` : "";
+    return `<div class="st-row net${tap}"><span class="num pos">${r.rank}</span>
+      <div class="st-team">${logoHTML(t)}${r.id&&apRanks[r.id]?`<span class="rank">${apRanks[r.id]}</span>`:""}<span class="abbr">${esc(t.abbr)}</span><span class="full">${esc(r.school)}</span></div>
+      <span class="pconf">${esc(st.conf||r.conf)}</span><span class="num">${esc(r.record)}</span><span class="num cr">${esc(r.q1||"–")}</span><span class="num">${chg(r)}</span></div>`;
+  }).join("");
+  const asOf = netData.through ? `through ${esc(netData.through.replace(/,?\s*\d{4}$/,""))}` : netData.updated ? netData.updated.toLocaleDateString([], {month:"short", day:"numeric"}) : "";
+  el.innerHTML = notice + `<div class="st-title"><h2>NET</h2><span>NCAA · ${netData.teams.length} teams${asOf?` · ${asOf}`:""}</span></div>
+    <div class="table" role="table" aria-label="NCAA NET rankings"><div class="st-row net st-head"><span class="num">#</span><span>Team</span><span>Conf</span><span class="num">W-L</span><span class="num">Q1</span><span class="num">Chg</span></div>${body}</div>
+    <p class="st-note">NET is the NCAA's own ranking, the main tool the selection committee uses to pick and seed the tournament. Q1 is the record in Quadrant 1 games, the best wins on a résumé. Chg is the move since the previous day's update.</p>`;
 }
 function renderBPI(el, notice){
   if(!bpiData){
@@ -1128,6 +1167,7 @@ function renderStandings(){
   const updated0 = stUpdated ? "Updated " + stUpdated.toLocaleTimeString([], {hour:"numeric",minute:"2-digit"}) : "";
   if(stConf===TOP25){ renderPoll(el, notice, updated0); return; }
   if(stConf===BPI){ renderBPI(el, notice); return; }
+  if(stConf===NET){ renderNET(el, notice); return; }
   if(stConf===BRACKETOLOGY){ renderBracket(el); return; }
   const rows = stData[stConf] || [];
   const started = rows.some(r=>r.ovr!=="0-0");
@@ -1311,6 +1351,7 @@ function showTop(fresh){
     window.scrollTo(0, fresh ? 0 : (top.scroll||0));
     if(!stData && !stLoading) loadStandings();
     if(!bpiData && !bpiLoading) loadBPI().then(()=>{ if(openTeamId) renderTeam(); });
+    if(!netData && !netLoading) loadNET();
     loadTeam(top.id);
   } else {
     openGameId = top.id;
@@ -1415,7 +1456,7 @@ function renderTeam(){
   const ranks = `<div class="tm-tiles">
     ${tile("AP Poll", rank ? "#"+rank : "NR", rank ? "" : "Unranked")}
     ${tile("BPI", bpiRow ? "#"+bpiRow.rank : (bpiData ? "–" : "…"), bpiRow && bpiRow.bpi!=null ? (bpiRow.bpi>0?"+":"")+Number(bpiRow.bpi).toFixed(1) : "")}
-    ${tile("NET", "–", "Starts in December")}
+    ${(()=>{ const n = netFor(id); return tile("NET", n ? "#"+n.rank : (netData ? "–" : "…"), n ? (n.q1 ? `Q1: ${esc(n.q1)}` : "") : (netData ? "Not ranked" : "")); })()}
     ${tile("Lunardi", bInfo && bInfo.seed ? bInfo.seed+" seed" : bInfo && bInfo.out ? "Bubble" : "Out", lunardi)}
   </div>`;
 
