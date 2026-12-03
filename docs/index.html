@@ -1005,7 +1005,7 @@ const netFor = id => netData && netData.teams.find(t=>String(t.id)===String(id))
 function renderNET(el, notice){
   if(!netData){
     el.innerHTML = notice + `<div class="st-title"><h2>NET</h2><span>NCAA</span></div>` + (netFailed
-      ? `<p class="empty">The NET rankings aren't available right now. They're saved into the app each morning.</p>`
+      ? `<p class="empty">The NCAA hasn't released this season's NET rankings yet. They usually start in early December and will show up here automatically.</p>`
       : `<div class="skeleton" style="height:420px"></div>`);
     if(!netFailed) loadNET();
     return;
@@ -1456,7 +1456,7 @@ function renderTeam(){
   const ranks = `<div class="tm-tiles">
     ${tile("AP Poll", rank ? "#"+rank : "NR", rank ? "" : "Unranked")}
     ${tile("BPI", bpiRow ? "#"+bpiRow.rank : (bpiData ? "–" : "…"), bpiRow && bpiRow.bpi!=null ? (bpiRow.bpi>0?"+":"")+Number(bpiRow.bpi).toFixed(1) : "")}
-    ${(()=>{ const n = netFor(id); return tile("NET", n ? "#"+n.rank : (netData ? "–" : "…"), n ? (n.q1 ? `Q1: ${esc(n.q1)}` : "") : (netData ? "Not ranked" : "")); })()}
+    ${(()=>{ const n = netFor(id); return tile("NET", n ? "#"+n.rank : (netData ? "–" : netFailed ? "–" : "…"), n ? (n.q1 ? `Q1: ${esc(n.q1)}` : "") : (netData ? "Not ranked" : netFailed ? "Coming soon" : "")); })()}
     ${tile("Lunardi", bInfo && bInfo.seed ? bInfo.seed+" seed" : bInfo && bInfo.out ? "Bubble" : "Out", lunardi)}
   </div>`;
 

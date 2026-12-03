@@ -39,7 +39,7 @@ NCAA_TO_ESPN = {
     "cal st fullerton": "cal state fullerton", "csu fullerton": "cal state fullerton", "csun": "cal state northridge",
     "cal st northridge": "cal state northridge", "csu bakersfield": "cal state bakersfield", "cal st bakersfield": "cal state bakersfield",
     "uc santa barbara": "uc santa barbara", "uc san diego": "uc san diego", "uc davis": "uc davis", "uc irvine": "uc irvine", "uc riverside": "uc riverside",
-    "texas a&m-cc": "texas aandm-corpus christi", "a&m-corpus christi": "texas aandm-corpus christi", "tamu-cc": "texas aandm-corpus christi",
+    "aandm-corpus christi": "texas aandm-corpus christi", "mississippi valley": "mississippi valley state", "texas a&m-cc": "texas aandm-corpus christi", "a&m-corpus christi": "texas aandm-corpus christi", "tamu-cc": "texas aandm-corpus christi",
     "ualr": "little rock", "little rock": "little rock", "ul monroe": "ul monroe", "la-monroe": "ul monroe", "louisiana": "louisiana",
     "mcneese": "mcneese", "mcneese st": "mcneese", "se louisiana": "southeastern louisiana", "southeastern la": "southeastern louisiana",
     "nicholls": "nicholls", "nicholls st": "nicholls", "sfa": "stephen f austin", "stephen f austin": "stephen f austin",
@@ -57,8 +57,20 @@ NCAA_TO_ESPN = {
     "utrgv": "ut rio grande valley", "grambling": "grambling", "grambling st": "grambling", "southern u": "southern", "southern univ": "southern",
 }
 
+import unicodedata
+NCAA_ABBR = [(r"\bcolo\b","colorado"),(r"\bark\b","arkansas"),(r"\bwash\b","washington"),(r"\bmo\b","missouri"),(r"\bcaro\b","carolina"),
+    (r"\bla\b","louisiana"),(r"\bga\b","georgia"),(r"\bariz\b","arizona"),(r"\bala\b","alabama"),(r"\bind\b","indiana"),(r"\bval\b","valley"),
+    (r"\bfla\b","florida"),(r"\bmich\b","michigan"),(r"\bill\b","illinois"),(r"\bky\b","kentucky"),(r"\btenn\b","tennessee"),(r"\bconn\b","connecticut"),
+    (r"\bmiss\b","mississippi"),(r"\bokla\b","oklahoma"),(r"\btex\b","texas"),(r"\bneb\b","nebraska"),(r"\bcal\b","cal"),(r"\buniversity\b",""),
+    (r"\bst$","state"),(r"\bst\b(?= \()","state")]
+def expand(n):
+    """NCAA short forms ('northern colo', 'southeast mo st') -> full words ('northern colorado', 'southeast missouri state')."""
+    for pat, rep_ in NCAA_ABBR: n = re.sub(pat, rep_, n)
+    return re.sub(r"\s+", " ", n).strip()
+
 def norm(s):
-    s = html.unescape(s or "").lower().replace("&", "and").replace(".", "").replace("'", "").replace("’", "")
+    s = unicodedata.normalize("NFKD", html.unescape(s or "")).encode("ascii", "ignore").decode()   # San José -> San Jose
+    s = s.lower().replace("&", "and").replace(".", "").replace("'", "").replace("’", "")
     s = re.sub(r"\s+", " ", s).strip()
     return s
 
@@ -110,6 +122,14 @@ def pick(row, *names):
             if k == n or k.startswith(n): return v
     return ""
 
+def parse_through(text):
+    """'Dec. 1, 2026', 'Apr. 06 2026' or '12/01/2026' -> a date, or None."""
+    t = (text or "").replace(".", "").replace(",", "").strip()
+    for fmt in ("%b %d %Y", "%B %d %Y", "%m/%d/%Y", "%m/%d/%y"):
+        try: return datetime.strptime(t, fmt).replace(tzinfo=timezone.utc)
+        except ValueError: pass
+    return None
+
 def espn_teams(season):
     j = json.loads(get(ESPN_STANDINGS.format(season=season)))
     teams = []
@@ -139,8 +159,9 @@ def main():
 
     def match(name):
         n = norm(name)
-        for cand in (n, NCAA_TO_ESPN.get(n, ""), re.sub(r"\s*\([^)]*\)", "", n), n.replace(" st", " state") if n.endswith(" st") else "",
-                     re.sub(r"^st ", "saint ", n), re.sub(r"^saint ", "st ", n)):
+        e = expand(n)
+        for cand in (n, NCAA_TO_ESPN.get(n, ""), e, NCAA_TO_ESPN.get(e, ""), re.sub(r"\s*\([^)]*\)", "", n), n.replace(" st", " state") if n.endswith(" st") else "",
+                     re.sub(r"^st ", "saint ", n), re.sub(r"^saint ", "st ", n), re.sub(r"^saint ", "st ", e) + " (pa)"):
             if cand and cand in by_key: return by_key[cand]
         return None
 
@@ -160,6 +181,16 @@ def main():
             "q1": pick(r, "quad 1", "q1"), "q2": pick(r, "quad 2", "q2"), "q3": pick(r, "quad 3", "q3"), "q4": pick(r, "quad 4", "q4"),
         })
     rows.sort(key=lambda x: x["rank"])
+    # The NCAA keeps last season's final list up until the new one comes out: never save that as current.
+    season_start = datetime(season - 1, 10, 15, tzinfo=timezone.utc)
+    when = parse_through(through)
+    games = [sum(int(x) for x in re.findall(r"\d+", r["record"])[:2]) for r in rows if re.search(r"\d+-\d+", r["record"])]
+    most = max(games) if games else 0
+    days_in = max(0, (now - season_start).days)
+    if (when and when < season_start) or most > days_in / 2 + 4:
+        # normal before the NCAA's first release of the season (early December): nothing to save yet
+        print(f"{source} still shows an old season's NET (through {through or '?'}, a team with {most} games); waiting for this season's")
+        return
     if len(rows) < 300:
         sys.exit(f"only {len(rows)} teams read from {source}; leaving the saved NET list alone")
 
