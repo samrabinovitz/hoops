@@ -41,7 +41,7 @@ NCAA_TO_ESPN = {
     "uc santa barbara": "uc santa barbara", "uc san diego": "uc san diego", "uc davis": "uc davis", "uc irvine": "uc irvine", "uc riverside": "uc riverside",
     "aandm-corpus christi": "texas aandm-corpus christi", "mississippi valley": "mississippi valley state", "texas a&m-cc": "texas aandm-corpus christi", "a&m-corpus christi": "texas aandm-corpus christi", "tamu-cc": "texas aandm-corpus christi",
     "ualr": "little rock", "little rock": "little rock", "ul monroe": "ul monroe", "la-monroe": "ul monroe", "louisiana": "louisiana",
-    "mcneese": "mcneese", "mcneese st": "mcneese", "se louisiana": "southeastern louisiana", "southeastern la": "southeastern louisiana",
+    "mcneese": "mcneese", "mcneese st": "mcneese", "se louisiana": "se louisiana", "southeastern la": "se louisiana", "southeastern louisiana": "se louisiana",
     "nicholls": "nicholls", "nicholls st": "nicholls", "sfa": "stephen f austin", "stephen f austin": "stephen f austin",
     "prairie view": "prairie view aandm", "alcorn": "alcorn state", "miss valley st": "mississippi valley state",
     "ark-pine bluff": "arkansas-pine bluff", "uapb": "arkansas-pine bluff", "bethune-cookman": "bethune-cookman",
