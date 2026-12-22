@@ -424,44 +424,44 @@ const REST = ["America East","ASUN","Big Sky","Big South","Big West","CAA","Conf
 
 /* =========================================================================
    BRACKETOLOGY (Joe Lunardi, ESPN) — projected 76-team field + first four out + next four out.
-   As of his update on 12/15/26. Next: weekly on Tuesdays.
+   As of his update on 12/22/26. Next: weekly on Tuesdays.
    ========================================================================= */
-const BRACKET_UPDATED = "Dec 15, 2026";
+const BRACKET_UPDATED = "Dec 22, 2026";
 // The bracket, region by region. Each region has 4 sites ("pods"); each pod has 2 games, in bracket order.
 // A game is [[seed, team], [seed, team]]; an opening-round pair is [seed, teamA, teamB].
 const BRACKET = {
   regions: [
     {name:"Midwest", site:"Kansas City", pods:[
-      {site:"Louisville", games:[[[1,"Illinois"], [16,"Boston University","Howard"]], [[8,"Pittsburgh"], [9,"Kentucky"]]]},
-      {site:"Minneapolis",games:[[[5,"Texas Tech"], [12,"Virginia Tech","Michigan"]], [[4,"St. John's"], [13,"VCU"]]]},
-      {site:"Omaha",      games:[[[6,"Miami"], [11,"Wichita State"]], [[3,"LSU"], [14,"Central Arkansas"]]]},
-      {site:"Omaha",      games:[[[7,"Tennessee"], [10,"Grand Canyon"]], [[2,"Kansas"], [15,"Portland State","Northern Illinois"]]]}]},
-    {name:"East", site:"New York", pods:[
-      {site:"Louisville", games:[[[1,"Vanderbilt"], [16,"Queens","Oral Roberts"]], [[8,"Cincinnati"], [9,"High Point"]]]},
-      {site:"Spokane",    games:[[[5,"UConn"], [12,"South Carolina","SMU"]], [[4,"Utah State"], [13,"Western Kentucky"]]]},
-      {site:"Pittsburgh", games:[[[6,"Texas A&M"], [11,"NC State","Memphis"]], [[3,"Indiana"], [14,"Siena"]]]},
-      {site:"Charlotte",  games:[[[7,"TCU"], [10,"Seton Hall"]], [[2,"Duke"], [15,"Pennsylvania","Tennessee State"]]]}]},
-    {name:"South", site:"San Antonio", pods:[
-      {site:"Fort Worth", games:[[[1,"Houston"], [16,"Fairleigh Dickinson","UMass Lowell"]], [[8,"Alabama"], [9,"Gonzaga"]]]},
-      {site:"Minneapolis",games:[[[5,"Nebraska"], [12,"Providence"]], [[4,"Virginia"], [13,"UNC Wilmington"]]]},
-      {site:"Pittsburgh", games:[[[6,"BYU"], [11,"Notre Dame","Auburn"]], [[3,"Michigan State"], [14,"McNeese"]]]},
-      {site:"Charlotte",  games:[[[7,"Iowa State"], [10,"Arkansas","Minnesota"]], [[2,"Florida"], [15,"UIC"]]]}]},
+      {site:"Louisville", games:[[[1,"Illinois"], [16,"Boston University","Oral Roberts"]], [[8,"Tennessee"], [9,"Pittsburgh"]]]},
+      {site:"Omaha",      games:[[[5,"West Virginia"], [12,"Wichita State"]], [[4,"St. John's"], [13,"VCU"]]]},
+      {site:"Minneapolis",games:[[[6,"Ole Miss"], [11,"SMU","Michigan"]], [[3,"Virginia"], [14,"UC Irvine"]]]},
+      {site:"Charlotte",  games:[[[7,"Iowa State"], [10,"High Point"]], [[2,"LSU"], [15,"Kent State"]]]}]},
     {name:"West", site:"Los Angeles", pods:[
-      {site:"Fort Worth", games:[[[1,"Texas"], [16,"Bethune-Cookman","Georgia State"]], [[8,"Creighton"], [9,"Oklahoma State"]]]},
-      {site:"Spokane",    games:[[[5,"West Virginia"], [12,"Saint Mary's"]], [[4,"USC"], [13,"Tennessee Tech"]]]},
-      {site:"Sacramento", games:[[[6,"Louisville"], [11,"Xavier","San Diego State"]], [[3,"UCLA"], [14,"UC Irvine"]]]},
-      {site:"Sacramento", games:[[[7,"Ole Miss"], [10,"Baylor"]], [[2,"Arizona"], [15,"Kent State"]]]}]}
+      {site:"Sacramento", games:[[[1,"Arizona"], [16,"Northern Illinois","Queens"]], [[8,"Kentucky"], [9,"Gonzaga"]]]},
+      {site:"Sacramento", games:[[[5,"Texas Tech"], [12,"Syracuse","Iowa"]], [[4,"USC"], [13,"Central Arkansas"]]]},
+      {site:"Pittsburgh", games:[[[6,"UConn"], [11,"Virginia Tech","Minnesota"]], [[3,"Florida"], [14,"James Madison"]]]},
+      {site:"Charlotte",  games:[[[7,"Creighton"], [10,"Baylor"]], [[2,"Duke"], [15,"Tennessee State"]]]}]},
+    {name:"South", site:"San Antonio", pods:[
+      {site:"Fort Worth", games:[[[1,"Houston"], [16,"Howard","UMass Lowell"]], [[8,"BYU"], [9,"Seton Hall"]]]},
+      {site:"Spokane",    games:[[[5,"Miami"], [12,"Saint Mary's"]], [[4,"UCLA"], [13,"UNC Wilmington"]]]},
+      {site:"Minneapolis",games:[[[6,"TCU"], [11,"Arkansas","Oregon State"]], [[3,"Michigan State"], [14,"McNeese"]]]},
+      {site:"Louisville", games:[[[7,"Cincinnati"], [10,"Grand Canyon"]], [[2,"Vanderbilt"], [15,"Siena","Pennsylvania"]]]}]},
+    {name:"East", site:"New York", pods:[
+      {site:"Fort Worth", games:[[[1,"Texas"], [16,"Bethune-Cookman","Fairleigh Dickinson"]], [[8,"Alabama"], [9,"Oklahoma State"]]]},
+      {site:"Spokane",    games:[[[5,"Utah State"], [12,"Memphis","South Carolina"]], [[4,"Nebraska"], [13,"Tennessee Tech"]]]},
+      {site:"Pittsburgh", games:[[[6,"Texas A&M"], [11,"Notre Dame","Marquette"]], [[3,"Indiana"], [14,"Western Kentucky"]]]},
+      {site:"Omaha",      games:[[[7,"Louisville"], [10,"San Diego State"]], [[2,"Kansas"], [15,"UIC","Portland State"]]]}]}
   ],
-  lastFourByes:  ["Kentucky","Oklahoma State","Seton Hall","Baylor"],
-  lastFourIn:    ["Memphis","Virginia Tech","Michigan","South Carolina"],
-  firstFourOut:  ["Iowa","Oregon State","Marquette","Ohio State"],
-  nextFourOut:   ["Murray State","New Mexico","Villanova","Georgia"],
+  lastFourByes:  ["Seton Hall","Gonzaga","Baylor","San Diego State"],
+  lastFourIn:    ["Syracuse","Michigan","South Carolina","Iowa"],
+  firstFourOut:  ["Xavier","Auburn","NC State","Ohio State"],
+  nextFourOut:   ["Murray State","Georgia","Villanova","New Mexico"],
   // Automatic qualifiers (projected conference champions), marked with a hollow circle on Lunardi's page.
   // Move a team to autoBidsConfirmed once it actually wins its conference tournament.
-  autoBids: ["Illinois", "Boston University", "Howard", "VCU", "Wichita State", "Central Arkansas", "Grand Canyon", "Portland State",
-    "Northern Illinois", "Queens", "Oral Roberts", "High Point", "Utah State", "Western Kentucky", "Siena", "Duke",
-    "Pennsylvania", "Tennessee State", "Houston", "Fairleigh Dickinson", "UMass Lowell", "Providence", "UNC Wilmington", "McNeese",
-    "UIC", "Texas", "Bethune-Cookman", "Georgia State", "Saint Mary's", "Tennessee Tech", "UC Irvine", "Kent State"],
+  autoBids: ["Illinois", "Boston University", "Oral Roberts", "Wichita State", "St. John's", "VCU", "UC Irvine", "High Point",
+    "Kent State", "Northern Illinois", "Queens", "Central Arkansas", "James Madison", "Duke", "Tennessee State", "Houston",
+    "Howard", "UMass Lowell", "Saint Mary's", "UNC Wilmington", "McNeese", "Grand Canyon", "Siena", "Pennsylvania",
+    "Texas", "Bethune-Cookman", "Fairleigh Dickinson", "Utah State", "Tennessee Tech", "Western Kentucky", "UIC", "Portland State"],
   autoBidsConfirmed: []
 };
 // Every team the Bracketology filter counts: the projected field + first four out + next four out
